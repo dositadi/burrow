@@ -1,0 +1,29 @@
+[workspace]
+members = ["crates/cli"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+
+[workspace.dependencies]
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[profile.dev]
+debug = "line-tables-only" # Cuts debug symbol size by ~50-70% while keeping stack traces
+incremental = false        # Stops the target/debug/incremental folder from ballooning to 50GB+
