@@ -18,7 +18,7 @@ async fn main() -> Result<()> {
 
     let resp = forward.forward(method, placeholder_body, holder).await?;
 
-    let print = format!("{}\n{}", resp.status_as_str(), resp.body());
+    let print = format!("{}\n{:?}", resp.status_as_str(), resp.body().bytes());
 
     println!("{}", print);
 
@@ -47,9 +47,9 @@ impl FromResponse for Response {
         &self,
         response: reqwest::Response,
     ) -> std::prelude::v1::Result<ForwardResponse, BoxError> {
-        let status = response.status();
-        let body = response.text().await?;
-
-        Ok(ForwardResponse::new(status, body))
+        Ok(ForwardResponse::new(
+            response.status(),
+            response.text().await?,
+        ))
     }
 }
