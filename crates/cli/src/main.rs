@@ -20,10 +20,6 @@ async fn main() -> Result<()> {
 
     let print = format!("{}\n{}", resp.status_as_str(), resp.body());
 
-    //if resp.status().is_redirection() {
-    //println!("{}", resp.status_as_str())
-    //}
-
     println!("{}", print);
 
     Ok(())
