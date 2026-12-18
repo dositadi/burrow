@@ -1,4 +1,4 @@
-//! Stage 1: `burrow <PORT> <PATH>` calls a local app and prints its response.
+//! Stage 1: `burrow --port <PORT> --path <PATH>` calls a local app and prints its response.
 
 use std::{
     io::{BufRead, BufReader, Write},
@@ -57,7 +57,7 @@ fn prints_the_status_then_the_body() {
     let (port, _) =
         local_app("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello");
 
-    let output = burrow(&[&port.to_string(), "/health"]);
+    let output = burrow(&["--port", &port.to_string(), "--path", "/health"]);
 
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(stdout(&output).trim_end(), "200 OK\nhello");
@@ -67,7 +67,12 @@ fn prints_the_status_then_the_body() {
 fn sends_the_path_and_query_unchanged() {
     let (port, requests) = local_app("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
 
-    burrow(&[&port.to_string(), "/users?page=2&sort=name"]);
+    burrow(&[
+        "--port",
+        &port.to_string(),
+        "--path",
+        "/users?page=2&sort=name",
+    ]);
 
     let request_line = requests
         .recv_timeout(Duration::from_secs(5))
@@ -82,7 +87,7 @@ fn an_error_status_from_the_app_is_not_a_burrow_failure() {
         "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 4\r\nConnection: close\r\n\r\noops",
     );
 
-    let output = burrow(&[&port.to_string(), "/"]);
+    let output = burrow(&["--port", &port.to_string(), "--path", "/"]);
 
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(
@@ -98,7 +103,7 @@ fn returns_a_redirect_instead_of_following_it() {
         "HTTP/1.1 302 Found\r\nLocation: /login\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
     );
 
-    let output = burrow(&[&port.to_string(), "/"]);
+    let output = burrow(&["--port", &port.to_string(), "--path", "/"]);
 
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(stdout(&output).trim_end(), "302 Found");
@@ -112,7 +117,7 @@ fn says_which_address_failed_when_the_app_is_not_running() {
         .expect("find a free port")
         .port();
 
-    let output = burrow(&[&port.to_string(), "/health"]);
+    let output = burrow(&["--port", &port.to_string(), "--path", "/health"]);
 
     assert!(!output.status.success());
     assert_eq!(stdout(&output), "");
@@ -126,7 +131,7 @@ fn says_which_address_failed_when_the_app_is_not_running() {
 
 #[test]
 fn rejects_an_invalid_port() {
-    let output = burrow(&["99999", "/health"]);
+    let output = burrow(&["--port", "99999", "--path", "/health"]);
 
     assert!(!output.status.success());
     assert!(stderr(&output).contains("99999"));

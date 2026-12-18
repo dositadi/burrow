@@ -1,6 +1,6 @@
 # Stage 1: forward one request
 
-**Goal:** `burrow 8080 /health` calls `http://127.0.0.1:8080/health` and prints the status, then the body:
+**Goal:** `burrow --port 8080 --path /health` calls `http://127.0.0.1:8080/health` and prints the status, then the body:
 
 ```
 200 OK
@@ -32,7 +32,7 @@ cargo add -p burrow-tunnel reqwest --no-default-features
 
 ### 2. Read the arguments
 
-- [ ] Make a struct that derives `clap::Parser`, with a port and a path.
+- [ ] Make a struct that derives `clap::Parser`, with a port and a path, used as flags: `--port 8080 --path /health`.
 - [ ] Make the port a `u16`, not a `String` or `u32`. Ports go from 0 to 65535, and so does `u16`, so `clap` rejects `99999` with an error before your code runs.
 
 Passes: `rejects_an_invalid_port`
@@ -76,7 +76,7 @@ cargo clippy --all-targets
 cargo fmt
 ```
 
-Try it for real: run `python3 -m http.server 8080` in another terminal, then `cargo run -- 8080 /`.
+Try it for real: run `python3 -m http.server 8080` in another terminal, then `cargo run -- --port 8080 --path /`.
 
 ## Before stage 2
 

@@ -1,16 +1,12 @@
 use anyhow::Result;
 use burrow_tunnel::{
     clap::get_args,
-    forward::{self, BoxError, Forward, ForwardError, FromResponse},
+    forward::{self, BoxError, Forward, ForwardError, ForwardResponse, FromResponse},
 };
-use reqwest::StatusCode;
-use serde::de::DeserializeOwned;
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let args = get_args()?;
-
-    println!("port: {}, path: {}", args.port(), args.path());
 
     let forward = Forward::new(args.format().as_ref())?;
 
@@ -22,45 +18,42 @@ async fn main() -> Result<()> {
 
     let resp = forward.forward(method, placeholder_body, holder).await?;
 
-    println!("{}\n{}", resp.0, resp.1);
+    let print = format!("{}\n{}", resp.status_as_str(), resp.body());
+
+    //if resp.status().is_redirection() {
+    //println!("{}", resp.status_as_str())
+    //}
+
+    println!("{}", print);
 
     Ok(())
 }
 
 #[derive(Debug, Clone)]
-pub struct Response<T>(T)
-where
-    T: DeserializeOwned + Default + Sized + Clone;
+pub struct Response(String);
 
 #[derive(Debug, thiserror::Error)]
 #[error("response error: {0}")]
 pub struct ResponseError(#[from] ForwardError);
 
-impl<T> Response<T>
-where
-    T: DeserializeOwned + Default + Sized + Clone,
-{
-    pub fn new(holder: T) -> Self {
+impl Response {
+    pub fn new(holder: String) -> Self {
         Self(holder)
     }
 
-    pub fn get_resp(&self) -> T {
+    pub fn resp(&self) -> String {
         self.0.clone()
     }
 }
 
-impl<T> FromResponse<T> for Response<T>
-where
-    T: DeserializeOwned + Default + Sized + Clone,
-{
+impl FromResponse for Response {
     async fn from_response(
         &self,
         response: reqwest::Response,
-    ) -> std::prelude::v1::Result<(StatusCode, T), BoxError> {
+    ) -> std::prelude::v1::Result<ForwardResponse, BoxError> {
         let status = response.status();
+        let body = response.text().await?;
 
-        let body = response.json::<T>().await?;
-
-        Ok((status, body))
+        Ok(ForwardResponse::new(status, body))
     }
 }

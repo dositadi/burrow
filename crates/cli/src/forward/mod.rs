@@ -1,32 +1,34 @@
 use std::error::Error;
 
-use reqwest::{Error as ReqwestError, Response, StatusCode, Url};
-use serde::{Serialize, de::DeserializeOwned};
+use reqwest::{Body, Client, Error as ReqwestError, Response, StatusCode, Url, redirect};
 
-pub type ForwardResponse<T> = (StatusCode, T);
+#[derive(Debug)]
+pub struct ForwardResponse(StatusCode, String);
+
+impl ForwardResponse {
+    pub fn new(code: StatusCode, body: String) -> Self {
+        Self(code, body)
+    }
+
+    pub fn status(&self) -> StatusCode {
+        self.0
+    }
+
+    pub fn status_as_str(&self) -> String {
+        self.0.to_string()
+    }
+
+    pub fn body(&self) -> String {
+        self.1.clone()
+    }
+}
 
 pub type BoxError = Box<dyn Send + Sync + Error + 'static>;
-pub trait FromResponse<T>
-where
-    T: DeserializeOwned + Default + Sized + Clone,
-{
+pub trait FromResponse {
     fn from_response(
         &self,
         response: Response,
-    ) -> impl Future<Output = Result<ForwardResponse<T>, BoxError>>;
-}
-
-#[derive(Debug, Clone)]
-pub struct Forward(pub Url);
-
-#[derive(Debug, thiserror::Error)]
-pub enum ForwardError {
-    #[error("invalid url")]
-    InvalidUrl,
-    #[error("request error: {0}")]
-    RequestError(#[source] ReqwestError),
-    #[error("request error: {0}")]
-    BoxError(#[source] BoxError),
+    ) -> impl Future<Output = Result<ForwardResponse, BoxError>>;
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -68,53 +70,76 @@ impl Method {
     }
 }
 
+#[derive(Debug)]
+pub struct Forward {
+    pub url: Url,
+    pub client: reqwest::Client,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ForwardError {
+    #[error("invalid url")]
+    InvalidUrl,
+    #[error("request error: {0}")]
+    RequestError(#[source] ReqwestError),
+    #[error("request error: {0}")]
+    BoxError(#[source] BoxError),
+}
+
 impl Forward {
     pub fn new(url: &str) -> Result<Self, ForwardError> {
         let Ok(url) = Url::parse(url) else {
             return Err(ForwardError::InvalidUrl);
         };
 
-        Ok(Forward(url))
+        let client = reqwest::ClientBuilder::new()
+            .redirect(redirect::Policy::none())
+            .build()
+            .map_err(ForwardError::RequestError)?;
+
+        Ok(Forward {
+            url: url,
+            client: client,
+        })
     }
 
     pub fn url(&self) -> Url {
-        self.0.clone()
+        self.url.clone()
     }
 
-    pub async fn forward<S, T>(
+    pub async fn forward<S>(
         &self,
         method: Method,
         body: Option<S>,
-        output: impl FromResponse<T>,
-    ) -> Result<ForwardResponse<T>, ForwardError>
+        output: impl FromResponse,
+    ) -> Result<ForwardResponse, ForwardError>
     where
-        S: Serialize,
-        T: DeserializeOwned + Default + Sized + Clone,
+        S: Into<Body>,
     {
         match method {
-            Method::Delete => handle_delete(self.url(), body, output).await,
-            Method::Get => handle_get(self.url(), body, output).await,
-            Method::Options => handle_options(self.url(), output).await,
-            Method::Patch => handle_patch(self.url(), body, output).await,
-            Method::Post => handle_post(self.url(), body, output).await,
-            Method::Put => handle_put(self.url(), body, output).await,
+            Method::Delete => handle_delete(&self.client, self.url(), body, output).await,
+            Method::Get => handle_get(&self.client, self.url(), body, output).await,
+            Method::Options => handle_options(&self.client, self.url(), output).await,
+            Method::Patch => handle_patch(&self.client, self.url(), body, output).await,
+            Method::Post => handle_post(&self.client, self.url(), body, output).await,
+            Method::Put => handle_put(&self.client, self.url(), body, output).await,
         }
     }
 }
 
-async fn handle_get<S, T>(
+async fn handle_get<'a, S>(
+    client: &Client,
     url: Url,
     body: Option<S>,
-    output: impl FromResponse<T>,
-) -> Result<ForwardResponse<T>, ForwardError>
+    output: impl FromResponse,
+) -> Result<ForwardResponse, ForwardError>
 where
-    S: Serialize,
-    T: DeserializeOwned + Default + Sized + Clone,
+    S: Into<Body>,
 {
-    let req = reqwest::Client::new().get(url);
+    let req = client.get(url);
 
     let req = match body {
-        Some(body) => req.json(&body),
+        Some(body) => req.body(body),
         None => req,
     };
 
@@ -124,19 +149,19 @@ where
         .map_err(ForwardError::BoxError)?)
 }
 
-async fn handle_put<S, T>(
+async fn handle_put<S>(
+    client: &Client,
     url: Url,
     body: Option<S>,
-    output: impl FromResponse<T>,
-) -> Result<ForwardResponse<T>, ForwardError>
+    output: impl FromResponse,
+) -> Result<ForwardResponse, ForwardError>
 where
-    T: DeserializeOwned + Default + Sized + Clone,
-    S: Serialize,
+    S: Into<Body>,
 {
-    let req = reqwest::Client::new().put(url);
+    let req = client.put(url);
 
     let req = match body {
-        Some(body) => req.json(&body),
+        Some(body) => req.body(body),
         None => req,
     };
 
@@ -146,19 +171,19 @@ where
         .map_err(ForwardError::BoxError)?)
 }
 
-async fn handle_patch<S, T>(
+async fn handle_patch<S>(
+    client: &Client,
     url: Url,
     body: Option<S>,
-    output: impl FromResponse<T>,
-) -> Result<ForwardResponse<T>, ForwardError>
+    output: impl FromResponse,
+) -> Result<ForwardResponse, ForwardError>
 where
-    S: Serialize,
-    T: DeserializeOwned + Default + Sized + Clone,
+    S: Into<Body>,
 {
-    let req = reqwest::Client::new().patch(url);
+    let req = client.patch(url);
 
     let req = match body {
-        Some(body) => req.json(&body),
+        Some(body) => req.body(body),
         None => req,
     };
 
@@ -168,19 +193,19 @@ where
         .map_err(ForwardError::BoxError)?)
 }
 
-async fn handle_delete<S, T>(
+async fn handle_delete<S>(
+    client: &Client,
     url: Url,
     body: Option<S>,
-    output: impl FromResponse<T>,
-) -> Result<ForwardResponse<T>, ForwardError>
+    output: impl FromResponse,
+) -> Result<ForwardResponse, ForwardError>
 where
-    S: Serialize,
-    T: DeserializeOwned + Default + Sized + Clone,
+    S: Into<Body>,
 {
-    let req = reqwest::Client::new().delete(url);
+    let req = client.delete(url);
 
     let req = match body {
-        Some(body) => req.json(&body),
+        Some(body) => req.body(body),
         None => req,
     };
 
@@ -190,19 +215,19 @@ where
         .map_err(ForwardError::BoxError)?)
 }
 
-async fn handle_post<S, T>(
+async fn handle_post<S>(
+    client: &Client,
     url: Url,
     body: Option<S>,
-    output: impl FromResponse<T>,
-) -> Result<ForwardResponse<T>, ForwardError>
+    output: impl FromResponse,
+) -> Result<ForwardResponse, ForwardError>
 where
-    S: Serialize,
-    T: DeserializeOwned + Default + Sized + Clone,
+    S: Into<Body>,
 {
-    let req = reqwest::Client::new().post(url);
+    let req = client.post(url);
 
     let req = match body {
-        Some(body) => req.json(&body),
+        Some(body) => req.body(body),
         None => req,
     };
 
@@ -212,16 +237,16 @@ where
         .map_err(ForwardError::BoxError)?)
 }
 
-async fn handle_options<T>(
+async fn handle_options(
+    client: &Client,
     url: Url,
-    output: impl FromResponse<T>,
-) -> Result<ForwardResponse<T>, ForwardError>
+    output: impl FromResponse,
+) -> Result<ForwardResponse, ForwardError>
 where
-    T: DeserializeOwned + Default + Sized + Clone,
 {
     Ok(output
         .from_response(
-            reqwest::Client::new()
+            client
                 .post(url)
                 .send()
                 .await
