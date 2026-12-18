@@ -33,7 +33,7 @@ cargo add -p burrow-tunnel reqwest --no-default-features
 ### 2. Read the arguments
 
 - [ ] Make a struct that derives `clap::Parser`, with a port and a path.
-- [ ] Choose a port type that can't hold `99999`. `clap` then writes the error for you.
+- [ ] Make the port a `u16`, not a `String` or `u32`. Ports go from 0 to 65535, and so does `u16`, so `clap` rejects `99999` with an error before your code runs.
 
 Passes: `rejects_an_invalid_port`
 
