@@ -1,55 +1,24 @@
+use std::io::{self, Write};
+
 use anyhow::Result;
 use burrow_tunnel::{
-    clap::get_args,
-    forward::{self, BoxError, Forward, ForwardError, ForwardResponse, FromResponse},
+    args::Args,
+    forward::{Forward, Method},
 };
+use clap::Parser;
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let args = get_args()?;
+    let args = Args::parse();
 
-    let forward = Forward::new(args.format().as_ref())?;
+    let forward = Forward::new(args.port)?;
+    let response = forward.forward(Method::GET, &args.path, None).await?;
 
-    let method = forward::Method::Get;
-
-    let holder = Response::new(String::default());
-
-    let placeholder_body: Option<String> = None;
-
-    let resp = forward.forward(method, placeholder_body, holder).await?;
-
-    let print = format!("{}\n{:?}", resp.status_as_str(), resp.body().bytes());
-
-    println!("{}", print);
+    // Write the body as raw bytes, so images and other binary data arrive unchanged.
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "{}", response.status)?;
+    stdout.write_all(&response.body)?;
+    stdout.flush()?;
 
     Ok(())
-}
-
-#[derive(Debug, Clone)]
-pub struct Response(String);
-
-#[derive(Debug, thiserror::Error)]
-#[error("response error: {0}")]
-pub struct ResponseError(#[from] ForwardError);
-
-impl Response {
-    pub fn new(holder: String) -> Self {
-        Self(holder)
-    }
-
-    pub fn resp(&self) -> String {
-        self.0.clone()
-    }
-}
-
-impl FromResponse for Response {
-    async fn from_response(
-        &self,
-        response: reqwest::Response,
-    ) -> std::prelude::v1::Result<ForwardResponse, BoxError> {
-        Ok(ForwardResponse::new(
-            response.status(),
-            response.text().await?,
-        ))
-    }
 }
