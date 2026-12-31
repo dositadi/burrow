@@ -1,0 +1,178 @@
+openapi: 3.1.0
+info:
+  title: Burrow server
+  version: 0.1.0
+  description: |
+    The public side of Burrow, a self-hosted tunnel to an API running on a laptop.
+
+    This file covers only the server's own endpoints. Requests sent through a tunnel are
+    answered by the app at the other end, so their responses are not described here.
+
+    An unknown path answers `404 not_found`, and a known path with the wrong method answers
+    `405 method_not_allowed`. Both use the `Error` body.
+servers:
+  - url: http://127.0.0.1:7000
+    description: A server on your own machine
+security: []
+tags:
+  - name: system
+    description: Is the server up?
+  - name: tunnels
+    description: Opening a tunnel. Used by the `burrow` command, not by people calling your API.
+paths:
+  /health:
+    get:
+      operationId: checkHealth
+      tags: [system]
+      summary: Health check
+      description: |
+        Answers 200 while the server accepts requests. It says nothing about whether any
+        tunnel is connected.
+      responses:
+        "200":
+          description: The server is up.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: ok }
+  /connect:
+    get:
+      operationId: openTunnel
+      tags: [tunnels]
+      summary: Open a tunnel over a WebSocket
+      description: |
+        Upgrades to a WebSocket that stays open for as long as the tunnel does. Every
+        message is one JSON text frame.
+
+        1. The client sends `Hello` first, with the protocol version it speaks.
+        2. The server answers `Welcome`, with the tunnel's id and public URL.
+
+        If the first message isn't a valid `Hello`, or the version isn't supported, the
+        server sends `TunnelError` and closes the connection. This happens after the
+        upgrade, so the HTTP status is still 101.
+
+        Each connection gets a new, random tunnel id, so this is not idempotent:
+        reconnecting gives a different public URL. The tunnel ends when the connection does.
+
+        There is no sign-in and no rate limit yet. Don't expose this server to the internet.
+      parameters:
+        - name: Sec-WebSocket-Key
+          in: header
+          required: true
+          description: Random value made by the WebSocket client.
+          schema: { type: string, minLength: 1 }
+          example: dGhlIHNhbXBsZSBub25jZQ==
+        - name: Sec-WebSocket-Version
+          in: header
+          required: true
+          schema: { type: string, const: "13" }
+        - name: Upgrade
+          in: header
+          required: true
+          description: Must be `websocket`, in any case.
+          schema: { type: string, pattern: "^[Ww][Ee][Bb][Ss][Oo][Cc][Kk][Ee][Tt]$" }
+          example: websocket
+        - name: Connection
+          in: header
+          required: true
+          description: Must include `Upgrade`, in any case.
+          schema: { type: string, pattern: "[Uu][Pp][Gg][Rr][Aa][Dd][Ee]" }
+          example: Upgrade
+      responses:
+        "101":
+          description: Upgraded. The rest of the conversation is WebSocket messages.
+          headers:
+            Upgrade:
+              required: true
+              schema: { type: string, const: websocket }
+            Connection:
+              required: true
+              schema: { type: string }
+            Sec-WebSocket-Accept:
+              required: true
+              description: Proves the server understood the client's `Sec-WebSocket-Key`.
+              schema: { type: string }
+        "400":
+          description: "A WebSocket header is missing or wrong. Code: `invalid_upgrade`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { code: invalid_upgrade, message: This endpoint only accepts WebSocket connections. }
+        "426":
+          description: "The connection can't be upgraded, for example over HTTP/1.0. Code: `upgrade_required`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { code: upgrade_required, message: This connection can't be upgraded to a WebSocket. }
+      # OpenAPI can't describe WebSocket messages, so this extension points to them.
+      x-websocket-messages:
+        client-to-server:
+          - $ref: "#/components/schemas/Hello"
+        server-to-client:
+          - $ref: "#/components/schemas/Welcome"
+          - $ref: "#/components/schemas/TunnelError"
+components:
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, const: ok }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable. Clients switch on this.
+              enum: [not_found, method_not_allowed, invalid_upgrade, upgrade_required]
+            message: { type: string, description: For people. The wording may change. }
+    Hello:
+      type: object
+      description: WebSocket message. The client's first message.
+      additionalProperties: false
+      required: [type, version]
+      properties:
+        type: { type: string, const: hello }
+        version:
+          type: integer
+          const: 1
+          description: Protocol version. Only 1 is supported.
+      examples:
+        - { type: hello, version: 1 }
+    Welcome:
+      type: object
+      description: WebSocket message. The tunnel is open.
+      additionalProperties: false
+      required: [type, tunnel_id, public_url]
+      properties:
+        type: { type: string, const: welcome }
+        tunnel_id:
+          type: string
+          pattern: "^[a-z0-9]{8,}$"
+          description: Random, so it can't be guessed from another tunnel's id.
+        public_url:
+          type: string
+          format: uri
+          description: Where other people reach the tunnel.
+      examples:
+        - { type: welcome, tunnel_id: k3x9q2mf, public_url: "http://127.0.0.1:7000/t/k3x9q2mf" }
+    TunnelError:
+      type: object
+      description: WebSocket message. The tunnel was refused; the server closes the connection next.
+      additionalProperties: false
+      required: [type, message]
+      properties:
+        type: { type: string, const: error }
+        message: { type: string, description: For people. The wording may change. }
+      examples:
+        - { type: error, message: "Protocol version 2 is not supported. This server speaks version 1." }

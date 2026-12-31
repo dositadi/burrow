@@ -48,12 +48,12 @@ pub struct Forward {
 }
 
 impl Forward {
-    #[must_use]
     pub fn new(port: u16) -> Result<Self, ForwardError> {
         let client = Client::builder()
             // The caller decides whether to follow a redirect, not the tunnel.
             .redirect(redirect::Policy::none())
             .timeout(TIMEOUT)
+            .no_proxy()
             .build()
             .map_err(ForwardError::Client)?;
 

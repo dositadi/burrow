@@ -35,11 +35,10 @@ fn local_app(response: &'static str) -> (u16, Receiver<String>) {
     (port, receiver)
 }
 
-/// Runs the real `burrow` binary, ignoring any proxy set on this machine.
+/// Runs the real `burrow` binary.
 fn burrow(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_burrow"))
         .args(args)
-        .env("NO_PROXY", "127.0.0.1,localhost")
         .output()
         .expect("run burrow")
 }
@@ -107,6 +106,26 @@ fn returns_a_redirect_instead_of_following_it() {
 
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(stdout(&output).trim_end(), "302 Found");
+}
+
+/// The app is on this machine, so a proxy could never reach it.
+#[test]
+fn ignores_the_proxy_set_on_this_machine() {
+    let (port, _) =
+        local_app("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_burrow"))
+        .args(["--port", &port.to_string(), "--path", "/"])
+        // Nothing listens on port 1, so using the proxy fails at once.
+        .env("http_proxy", "http://127.0.0.1:1")
+        // Either of these would hide the bug.
+        .env_remove("NO_PROXY")
+        .env_remove("no_proxy")
+        .output()
+        .expect("run burrow");
+
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output).trim_end(), "200 OK\nhello");
 }
 
 #[test]
