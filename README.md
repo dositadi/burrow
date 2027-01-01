@@ -84,7 +84,7 @@ response.
 |---|---|
 | `crates/cli` | The `burrow` command you run on your laptop |
 | `crates/protocol` | The messages the command and the server send each other |
-| `crates/server` | `burrow-server`, the public side. So far it only answers `/health` |
+| `crates/server` | `burrow-server`, the public side. So far it opens tunnels but doesn't send requests through them |
 | `api/openapi.yaml` | The server's HTTP endpoints |
 
 ## Development

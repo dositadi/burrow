@@ -1,8 +1,10 @@
 //! Checks responses against `api/openapi.yaml`.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Value, json};
 
-use crate::Response;
+use crate::{Response, Server};
 
 const SPEC: &str = include_str!("../../../../api/openapi.yaml");
 
@@ -40,6 +42,13 @@ pub fn check_error(response: &Response) {
         &json!({"$ref": "#/components/schemas/Error"}),
         response,
     );
+}
+
+/// Checks a WebSocket message against a schema, such as `Welcome`.
+#[track_caller]
+pub fn check_message(schema: &str, message: &Value) {
+    let schema = json!({"$ref": format!("#/components/schemas/{schema}")});
+    assert_fits(&load(), &schema, message);
 }
 
 #[track_caller]
@@ -100,4 +109,38 @@ fn the_examples_fit_their_schemas() {
     }
 
     assert!(checked > 0, "found no examples");
+}
+
+#[test]
+fn the_server_and_the_spec_have_the_same_routes() {
+    let server = Server::start();
+    let in_server: BTreeSet<_> = burrow_server::paths()
+        .flat_map(|path| {
+            // No route accepts this method, so the answer lists the ones it does accept.
+            let refusal = server.request("NOSUCHMETHOD", path);
+            let allowed = refusal.header("allow").expect("an Allow header").to_owned();
+            allowed
+                .split(',')
+                // Axum answers HEAD wherever there is a GET.
+                .filter(|method| *method != "HEAD")
+                .map(|method| format!("{method} {path}"))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+
+    let spec = load();
+    let in_spec: BTreeSet<_> = spec["paths"]
+        .as_object()
+        .expect("paths")
+        .iter()
+        .flat_map(|(path, operations)| {
+            operations
+                .as_object()
+                .expect("operations")
+                .keys()
+                .map(move |method| format!("{} {path}", method.to_uppercase()))
+        })
+        .collect();
+
+    assert_eq!(in_server, in_spec);
 }

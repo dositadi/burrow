@@ -8,14 +8,18 @@ publish.workspace = true
 [dependencies]
 anyhow = { workspace = true }
 axum = { workspace = true }
+burrow-protocol = { workspace = true }
 clap = { workspace = true }
+rand = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
 tokio = { workspace = true, features = ["net"] }
 
 [dev-dependencies]
 jsonschema = { workspace = true }
-serde_json = { workspace = true }
 serde_yaml_ng = { workspace = true }
+tungstenite = { workspace = true }
 
 [lints]
 workspace = true

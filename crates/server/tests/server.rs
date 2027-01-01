@@ -9,6 +9,7 @@ use std::{
 
 use serde_json::{Value, json};
 
+mod connect;
 mod spec;
 
 /// A running server. It stops when this is dropped, even if the test fails.
@@ -45,20 +46,31 @@ impl Server {
     }
 
     fn request(&self, method: &str, path: &str) -> Response {
-        let mut stream = TcpStream::connect(self.addr).expect("connect");
-        stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .expect("set a timeout");
-        write!(
-            stream,
+        self.send(&format!(
             "{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
             self.addr
-        )
-        .expect("send the request");
+        ))
+    }
+
+    /// Sends a request exactly as written.
+    fn send(&self, request: &str) -> Response {
+        let mut stream = self.connect();
+        stream
+            .write_all(request.as_bytes())
+            .expect("send the request");
 
         let mut text = String::new();
         stream.read_to_string(&mut text).expect("read the response");
         Response::parse(&text)
+    }
+
+    /// Reading fails after a while, so a silent server fails the test instead of hanging it.
+    fn connect(&self) -> TcpStream {
+        let stream = TcpStream::connect(self.addr).expect("connect");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("set a timeout");
+        stream
     }
 }
 

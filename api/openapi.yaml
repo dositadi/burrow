@@ -158,14 +158,14 @@ components:
         type: { type: string, const: welcome }
         tunnel_id:
           type: string
-          pattern: "^[a-z0-9]{8,}$"
+          pattern: "^[a-z0-9]{16}$"
           description: Random, so it can't be guessed from another tunnel's id.
         public_url:
           type: string
           format: uri
           description: Where other people reach the tunnel.
       examples:
-        - { type: welcome, tunnel_id: k3x9q2mf, public_url: "http://127.0.0.1:7000/t/k3x9q2mf" }
+        - { type: welcome, tunnel_id: k3x9q2mfa81zt0bw, public_url: "http://127.0.0.1:7000/t/k3x9q2mfa81zt0bw" }
     TunnelError:
       type: object
       description: WebSocket message. The tunnel was refused; the server closes the connection next.

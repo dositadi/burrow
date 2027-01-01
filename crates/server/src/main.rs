@@ -14,11 +14,13 @@ async fn main() -> Result<()> {
         .with_context(|| format!("could not listen on {}", args.addr))?;
 
     // Ask the listener, not `args`: with port 0, only the listener knows the real port.
+    let addr = listener.local_addr()?;
+
     // Whoever started the server may be waiting for this line, so send it right away.
     let mut stdout = io::stdout();
-    writeln!(stdout, "Listening on http://{}", listener.local_addr()?)?;
+    writeln!(stdout, "Listening on http://{addr}")?;
     stdout.flush()?;
 
-    axum::serve(listener, router()).await?;
+    axum::serve(listener, router(addr)).await?;
     Ok(())
 }
