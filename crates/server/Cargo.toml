@@ -1,0 +1,21 @@
+[package]
+name = "burrow-server"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+axum = { workspace = true }
+clap = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true, features = ["net"] }
+
+[dev-dependencies]
+jsonschema = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml_ng = { workspace = true }
+
+[lints]
+workspace = true

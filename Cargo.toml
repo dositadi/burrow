@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/cli", "crates/protocol"]
+members = ["crates/cli", "crates/protocol", "crates/server"]
 resolver = "3"
 
 [workspace.package]
@@ -26,6 +26,10 @@ tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread"] }
 bytes = "1.12.2"
 serde = {version ="1.0.230", features = ["derive"]}
 serde_json = {version = "1.0.158"}
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+# Only for tests
+jsonschema = { version = "0.68.0", default-features = false }
+serde_yaml_ng = "0.10.0"
 
 [profile.release]
 lto = "thin"

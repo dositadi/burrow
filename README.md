@@ -55,7 +55,7 @@ python3 -m http.server 8080
 Then, in another terminal, send it a request through Burrow:
 
 ```sh
-cargo run -- --port 8080 --path /
+cargo run --bin burrow -- --port 8080 --path /
 ```
 
 It prints the status, then the body exactly as the app sent it:
@@ -84,9 +84,8 @@ response.
 |---|---|
 | `crates/cli` | The `burrow` command you run on your laptop |
 | `crates/protocol` | The messages the command and the server send each other |
-| `api/openapi.yaml` | The server's HTTP endpoints, written before the server itself |
-
-The server will live in `crates/server`.
+| `crates/server` | `burrow-server`, the public side. So far it only answers `/health` |
+| `api/openapi.yaml` | The server's HTTP endpoints |
 
 ## Development
 
