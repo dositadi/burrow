@@ -47,6 +47,7 @@ async fn run(mut socket: WebSocket, state: AppState) {
         tunnel_id: tunnel.id().to_string(),
         public_url: format!("http://{}/t/{}", state.addr, tunnel.id()),
     };
+
     if send(&mut socket, &welcome).await.is_err() {
         return;
     }
@@ -72,7 +73,7 @@ fn check_hello(text: &str) -> Result<(), HandshakeError> {
     }
 
     let AnyHello { version } = serde_json::from_str(text).map_err(|_| HandshakeError::NoHello)?;
-    
+
     if version != PROTOCOL_VERSION {
         return Err(HandshakeError::UnsupportedVersion(version));
     }
@@ -86,5 +87,6 @@ fn check_hello(text: &str) -> Result<(), HandshakeError> {
 
 async fn send(socket: &mut WebSocket, message: &ServerMessage) -> Result<(), axum::Error> {
     let text = serde_json::to_string(message).map_err(axum::Error::new)?;
+    
     socket.send(Message::from(text)).await
 }
