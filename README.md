@@ -55,7 +55,7 @@ python3 -m http.server 8080
 Then, in another terminal, send it a request through Burrow:
 
 ```sh
-cargo run --bin burrow -- --port 8080 --path /
+cargo run --bin burrow -- send --port 8080 --path /
 ```
 
 It prints the status, then the body exactly as the app sent it:

@@ -1,4 +1,4 @@
-//! Stage 1: `burrow --port <PORT> --path <PATH>` calls a local app and prints its response.
+//! Stage 1: `burrow send --port <PORT> --path <PATH>` calls a local app and prints its response.
 
 use std::{
     io::{BufRead, BufReader, Write},
@@ -56,7 +56,7 @@ fn prints_the_status_then_the_body() {
     let (port, _) =
         local_app("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello");
 
-    let output = burrow(&["--port", &port.to_string(), "--path", "/health"]);
+    let output = burrow(&["send", "--port", &port.to_string(), "--path", "/health"]);
 
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(stdout(&output).trim_end(), "200 OK\nhello");
@@ -67,6 +67,7 @@ fn sends_the_path_and_query_unchanged() {
     let (port, requests) = local_app("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
 
     burrow(&[
+        "send",
         "--port",
         &port.to_string(),
         "--path",
@@ -86,7 +87,7 @@ fn an_error_status_from_the_app_is_not_a_burrow_failure() {
         "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 4\r\nConnection: close\r\n\r\noops",
     );
 
-    let output = burrow(&["--port", &port.to_string(), "--path", "/"]);
+    let output = burrow(&["send", "--port", &port.to_string(), "--path", "/"]);
 
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(
@@ -102,7 +103,7 @@ fn returns_a_redirect_instead_of_following_it() {
         "HTTP/1.1 302 Found\r\nLocation: /login\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
     );
 
-    let output = burrow(&["--port", &port.to_string(), "--path", "/"]);
+    let output = burrow(&["send", "--port", &port.to_string(), "--path", "/"]);
 
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(stdout(&output).trim_end(), "302 Found");
@@ -115,7 +116,7 @@ fn ignores_the_proxy_set_on_this_machine() {
         local_app("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello");
 
     let output = Command::new(env!("CARGO_BIN_EXE_burrow"))
-        .args(["--port", &port.to_string(), "--path", "/"])
+        .args(["send", "--port", &port.to_string(), "--path", "/"])
         // Nothing listens on port 1, so using the proxy fails at once.
         .env("http_proxy", "http://127.0.0.1:1")
         // Either of these would hide the bug.
@@ -136,7 +137,7 @@ fn says_which_address_failed_when_the_app_is_not_running() {
         .expect("find a free port")
         .port();
 
-    let output = burrow(&["--port", &port.to_string(), "--path", "/health"]);
+    let output = burrow(&["send", "--port", &port.to_string(), "--path", "/health"]);
 
     assert!(!output.status.success());
     assert_eq!(stdout(&output), "");
@@ -150,7 +151,7 @@ fn says_which_address_failed_when_the_app_is_not_running() {
 
 #[test]
 fn rejects_an_invalid_port() {
-    let output = burrow(&["--port", "99999", "--path", "/health"]);
+    let output = burrow(&["send", "--port", "99999", "--path", "/health"]);
 
     assert!(!output.status.success());
     assert!(stderr(&output).contains("99999"));

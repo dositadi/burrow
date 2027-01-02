@@ -87,6 +87,6 @@ fn check_hello(text: &str) -> Result<(), HandshakeError> {
 
 async fn send(socket: &mut WebSocket, message: &ServerMessage) -> Result<(), axum::Error> {
     let text = serde_json::to_string(message).map_err(axum::Error::new)?;
-    
+
     socket.send(Message::from(text)).await
 }
