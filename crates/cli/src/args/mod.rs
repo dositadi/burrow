@@ -25,7 +25,7 @@ pub enum Command {
         path: Path,
     },
 
-    /// Open a tunnel, so others can reach an app on this machine (not ready yet)
+    /// Open a tunnel, so others can reach an app on this machine
     Connect {
         /// Port your local app listens on
         #[arg(short, long)]

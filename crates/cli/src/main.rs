@@ -1,10 +1,11 @@
 use std::io::{self, Write};
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use burrow_tunnel::{
     args::{Args, Command},
+    connect::Tunnel,
     forward::{Forward, Method},
-    model::Path,
+    model::{Path, ServerUrl},
 };
 use clap::Parser;
 
@@ -12,10 +13,7 @@ use clap::Parser;
 async fn main() -> Result<()> {
     match Args::parse().command {
         Command::Send { port, path } => send(port, &path).await,
-        // Step 2.10 opens the tunnel here.
-        Command::Connect { port, server } => {
-            bail!("connect is not ready yet: can't open a tunnel from {server} to port {port}")
-        }
+        Command::Connect { port, server } => connect(port, &server).await,
     }
 }
 
@@ -31,4 +29,20 @@ async fn send(port: u16, path: &Path) -> Result<()> {
     stdout.flush()?;
 
     Ok(())
+}
+
+/// Opens a tunnel, prints its public URL and keeps it open. Only ever ends with an error.
+async fn connect(port: u16, server: &ServerUrl) -> Result<()> {
+    let tunnel = Tunnel::open(server).await?;
+
+    // Another program may be waiting for this line, so send it right away.
+    let mut stdout = io::stdout();
+    writeln!(
+        stdout,
+        "Forwarding {} -> http://127.0.0.1:{port}",
+        tunnel.public_url()
+    )?;
+    stdout.flush()?;
+
+    Err(tunnel.stay_open().await.into())
 }

@@ -235,11 +235,16 @@ name = "burrow-tunnel"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "burrow-protocol",
  "bytes",
  "clap",
+ "futures-util",
  "reqwest",
+ "serde_json",
  "thiserror",
  "tokio",
+ "tokio-tungstenite",
+ "tungstenite",
 ]
 
 [[package]]

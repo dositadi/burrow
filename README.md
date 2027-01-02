@@ -3,8 +3,8 @@
 A self-hosted tunnel that lets a teammate call the API running on your laptop.
 
 > [!WARNING]
-> Burrow is in early development. The tunnel doesn't work yet: today the `burrow` command
-> can only send a single request to an app on your own machine. See [Status](#status).
+> Burrow is in early development. The tunnel doesn't work yet: `burrow` connects to the
+> server and gets a public URL, but opening that URL gives a 404. See [Status](#status).
 
 ## Why
 
@@ -69,11 +69,31 @@ It prints the status, then the body exactly as the app sent it:
 Redirects are shown, not followed, and an error status such as 500 is printed like any other
 response.
 
+To open a tunnel, start the server:
+
+```sh
+cargo run --bin burrow-server -- --addr 127.0.0.1:7000
+```
+
+Then connect to it from another terminal:
+
+```sh
+cargo run --bin burrow -- connect --port 8080 --server ws://127.0.0.1:7000
+```
+
+It prints your public URL and stays connected until you press Ctrl+C:
+
+```
+Forwarding http://127.0.0.1:7000/t/k3x9q2mfa81zt0bw -> http://127.0.0.1:8080
+```
+
+The server has no sign-in or limits yet, so don't put it on the internet.
+
 ## Status
 
 - [x] Send one request to a local app
-- [ ] Connect the command to the server over a WebSocket (in progress)
-- [ ] Carry one public request to your laptop and back
+- [x] Connect the command to the server over a WebSocket
+- [ ] Carry one public request to your laptop and back (next)
 - [ ] Handle many requests at once
 - [ ] Timeouts, reconnecting, size limits and access tokens
 - [ ] Deployment, a request log and replay

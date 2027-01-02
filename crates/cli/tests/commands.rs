@@ -54,20 +54,3 @@ fn connect_refuses_an_address_that_is_not_ws() {
     assert!(message.contains("http://127.0.0.1:7000"), "got: {message}");
     assert!(message.contains("must start with ws://"), "got: {message}");
 }
-
-/// It must not look as if a tunnel was opened.
-#[test]
-fn connect_says_that_it_is_not_ready_yet() {
-    let output = burrow(&[
-        "connect",
-        "--port",
-        "3000",
-        "--server",
-        "ws://127.0.0.1:7000",
-    ]);
-
-    assert!(!output.status.success());
-    assert_eq!(stdout(&output), "");
-    let message = stderr(&output);
-    assert!(message.contains("not ready yet"), "got: {message}");
-}
