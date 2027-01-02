@@ -134,7 +134,7 @@ fn says_hello_on_the_connect_path() {
 
     let (path, hello) = result(&server);
     assert_eq!(path, "/connect");
-    assert_eq!(hello, Message::from(r#"{"type":"hello","version":1}"#));
+    assert_eq!(hello, Message::from(r#"{"type":"hello","version":2}"#));
 }
 
 /// The ping comes after the line was printed, so only a client that stayed can answer it.
@@ -164,12 +164,12 @@ fn prints_the_public_url_and_stays_connected() {
 fn shows_why_the_server_refused() {
     let (address, _server) = server(|mut client| {
         client.read();
-        client.send(r#"{"type":"error","message":"Protocol version 1 is not supported."}"#);
+        client.send(r#"{"type":"error","message":"Protocol version 2 is not supported."}"#);
     });
 
     let output = run(&address);
 
-    assert_failed(&output, "Protocol version 1 is not supported.");
+    assert_failed(&output, "Protocol version 2 is not supported.");
     assert_eq!(stdout(&output), "");
 }
 

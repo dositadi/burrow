@@ -2,6 +2,9 @@
 
 use std::collections::BTreeSet;
 
+use burrow_protocol::frame::{
+    Content, Failure, FailureCode, Frame, RequestHead, RequestId, ResponseHead,
+};
 use serde_json::{Value, json};
 
 use crate::{Response, Server};
@@ -143,4 +146,37 @@ fn the_server_and_the_spec_have_the_same_routes() {
         .collect();
 
     assert_eq!(in_server, in_spec);
+}
+
+/// The JSON starts after the frame's kind and request id, which take 9 bytes.
+#[test]
+fn the_json_in_frames_fits_the_spec() {
+    let headers = vec![("accept".to_owned(), "*/*".to_owned())];
+    let mut frames = vec![
+        (
+            "TunnelRequest",
+            Content::Request(RequestHead {
+                method: "GET".to_owned(),
+                path: "/users?page=2".to_owned(),
+                headers: headers.clone(),
+            }),
+        ),
+        (
+            "TunnelResponse",
+            Content::Response(ResponseHead {
+                status: 200,
+                headers,
+            }),
+        ),
+    ];
+    for code in [FailureCode::AppUnreachable, FailureCode::AppTimeout] {
+        let message = "no".to_owned();
+        frames.push(("TunnelFailure", Content::Failed(Failure { code, message })));
+    }
+
+    for (schema, content) in frames {
+        let id = RequestId(1);
+        let bytes = Frame { id, content }.encode();
+        check_message(schema, &serde_json::from_slice(&bytes[9..]).expect("JSON"));
+    }
 }

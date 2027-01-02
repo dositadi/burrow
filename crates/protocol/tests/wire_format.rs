@@ -29,15 +29,15 @@ fn refusal<T: DeserializeOwned + std::fmt::Debug>(wire: Value) -> String {
 }
 
 #[test]
-fn the_version_is_1() {
-    assert_eq!(PROTOCOL_VERSION, 1);
+fn the_version_is_2() {
+    assert_eq!(PROTOCOL_VERSION, 2);
 }
 
 #[test]
 fn hello() {
     assert_wire(
-        &ClientMessage::Hello { version: 1 },
-        &json!({"type": "hello", "version": 1}),
+        &ClientMessage::Hello { version: 2 },
+        &json!({"type": "hello", "version": 2}),
     );
 }
 
@@ -80,7 +80,7 @@ fn refuses_a_missing_field() {
 
 #[test]
 fn a_client_message_refuses_unknown_fields() {
-    let reason = refusal::<ClientMessage>(json!({"type": "hello", "version": 1, "extra": true}));
+    let reason = refusal::<ClientMessage>(json!({"type": "hello", "version": 2, "extra": true}));
     assert!(reason.contains("unknown field `extra`"), "{reason}");
 }
 

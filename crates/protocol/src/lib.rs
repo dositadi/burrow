@@ -1,12 +1,15 @@
 //! The messages `burrow` and `burrow-server` send each other.
 //!
-//! Each one travels as JSON in a WebSocket text frame, such as
-//! `{"type":"hello","version":1}`. This crate holds no network code.
+//! The ones about the tunnel itself are below. Each travels as JSON in a WebSocket text
+//! frame, such as `{"type":"hello","version":2}`. Requests and answers are in [`frame`].
+//! This crate holds no network code.
+
+pub mod frame;
 
 use serde::{Deserialize, Serialize};
 
 /// Goes up whenever the JSON below changes in a way the other side can't read.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// What the client may send. A separate type from [`ServerMessage`], so the compiler
 /// stops either side from sending the other's messages.

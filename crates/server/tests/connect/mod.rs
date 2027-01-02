@@ -42,10 +42,10 @@ impl Client {
 }
 
 fn hello() -> String {
-    json!({"type": "hello", "version": 1}).to_string()
+    json!({"type": "hello", "version": 2}).to_string()
 }
 
-const UNSUPPORTED: &str = "Protocol version 2 is not supported. This server speaks version 1.";
+const UNSUPPORTED: &str = "Protocol version 3 is not supported. This server speaks version 2.";
 const NO_HELLO: &str = "The first message must be a valid hello.";
 
 #[test]
@@ -86,7 +86,7 @@ fn the_connection_stays_open_after_the_welcome() {
 #[test]
 fn another_version_is_refused() {
     let server = Server::start();
-    let (client, answer) = Client::say(&server, json!({"type": "hello", "version": 2}).to_string());
+    let (client, answer) = Client::say(&server, json!({"type": "hello", "version": 3}).to_string());
     client.assert_refused(&answer, UNSUPPORTED);
 }
 
@@ -95,7 +95,7 @@ fn another_version_is_refused() {
 #[test]
 fn another_version_is_refused_as_such_even_with_unknown_fields() {
     let server = Server::start();
-    let hello = json!({"type": "hello", "version": 2, "token": "secret"});
+    let hello = json!({"type": "hello", "version": 3, "token": "secret"});
     let (client, answer) = Client::say(&server, hello.to_string());
     client.assert_refused(&answer, UNSUPPORTED);
 }
@@ -106,7 +106,7 @@ fn anything_but_a_hello_is_refused() {
     let firsts = [
         Message::from("not json"),
         Message::from(json!({"type": "goodbye"}).to_string()),
-        Message::from(json!({"type": "hello", "version": 1, "extra": true}).to_string()),
+        Message::from(json!({"type": "hello", "version": 2, "extra": true}).to_string()),
         // The right words, but in a binary frame.
         Message::from(hello().into_bytes()),
     ];

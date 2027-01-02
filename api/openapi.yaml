@@ -41,8 +41,8 @@ paths:
       tags: [tunnels]
       summary: Open a tunnel over a WebSocket
       description: |
-        Upgrades to a WebSocket that stays open for as long as the tunnel does. Every
-        message is one JSON text frame.
+        Upgrades to a WebSocket that stays open for as long as the tunnel does. The
+        messages that open it are JSON text frames.
 
         1. The client sends `Hello` first, with the protocol version it speaks.
         2. The server answers `Welcome`, with the tunnel's id and public URL.
@@ -50,6 +50,18 @@ paths:
         If the first message isn't a valid `Hello`, or the version isn't supported, the
         server sends `TunnelError` and closes the connection. This happens after the
         upgrade, so the HTTP status is still 101.
+
+        After `Welcome`, requests and their answers use binary frames. **The server doesn't
+        send any yet.** The first byte says what the frame holds, the next 8 bytes are the
+        request's id (an unsigned number, highest byte first), and the rest is the content:
+
+        | First byte | Content | Sent by | Written as |
+        |---|---|---|---|
+        | 1 | Request, without its body | server | `TunnelRequest` JSON |
+        | 2 | Answer, without its body | client | `TunnelResponse` JSON |
+        | 3 | Next piece of the body | both | raw bytes, at most 65536 |
+        | 4 | End: nothing more comes | both | empty |
+        | 5 | Failed: no answer, or no more of it | client | `TunnelFailure` JSON |
 
         Each connection gets a new, random tunnel id, so this is not idempotent:
         reconnecting gives a different public URL. The tunnel ends when the connection does.
@@ -110,9 +122,12 @@ paths:
       x-websocket-messages:
         client-to-server:
           - $ref: "#/components/schemas/Hello"
+          - $ref: "#/components/schemas/TunnelResponse"
+          - $ref: "#/components/schemas/TunnelFailure"
         server-to-client:
           - $ref: "#/components/schemas/Welcome"
           - $ref: "#/components/schemas/TunnelError"
+          - $ref: "#/components/schemas/TunnelRequest"
 components:
   schemas:
     Health:
@@ -145,10 +160,10 @@ components:
         type: { type: string, const: hello }
         version:
           type: integer
-          const: 1
-          description: Protocol version. Only 1 is supported.
+          const: 2
+          description: Protocol version. Only 2 is supported.
       examples:
-        - { type: hello, version: 1 }
+        - { type: hello, version: 2 }
     Welcome:
       type: object
       description: WebSocket message. The tunnel is open.
@@ -175,4 +190,53 @@ components:
         type: { type: string, const: error }
         message: { type: string, description: For people. The wording may change. }
       examples:
-        - { type: error, message: "Protocol version 2 is not supported. This server speaks version 1." }
+        - { type: error, message: "Protocol version 3 is not supported. This server speaks version 2." }
+    TunnelRequest:
+      type: object
+      description: The JSON in a binary frame of kind 1. A request, without its body.
+      additionalProperties: false
+      required: [method, path, headers]
+      properties:
+        method: { type: string, minLength: 1 }
+        path:
+          type: string
+          pattern: "^/"
+          description: With the query, exactly as the caller sent it.
+        headers: { $ref: "#/components/schemas/TunnelHeaders" }
+      examples:
+        - { method: GET, path: "/users?page=2", headers: [[accept, "*/*"]] }
+    TunnelResponse:
+      type: object
+      description: The JSON in a binary frame of kind 2. The app's answer, without its body.
+      additionalProperties: false
+      required: [status, headers]
+      properties:
+        status: { type: integer, minimum: 100, maximum: 999 }
+        headers: { $ref: "#/components/schemas/TunnelHeaders" }
+      examples:
+        - { status: 200, headers: [[set-cookie, a=1], [set-cookie, b=2]] }
+    TunnelFailure:
+      type: object
+      description: The JSON in a binary frame of kind 5. Why there is no answer from the app.
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Stable. The server switches on this.
+          enum: [app_unreachable, app_timeout]
+        message: { type: string, description: For people. The wording may change. }
+      examples:
+        - { code: app_unreachable, message: Nothing is listening on port 3000. }
+    TunnelHeaders:
+      type: array
+      description: |
+        Names and values, in order. A name may come twice. A value may hold bytes that
+        aren't UTF-8, so each byte is written as the character with the same number.
+      items:
+        type: array
+        prefixItems:
+          - { type: string, minLength: 1 }
+          - { type: string }
+        items: false
+        minItems: 2
