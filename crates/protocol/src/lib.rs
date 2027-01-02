@@ -1,10 +1,12 @@
 //! The messages `burrow` and `burrow-server` send each other.
 //!
 //! The ones about the tunnel itself are below. Each travels as JSON in a WebSocket text
-//! frame, such as `{"type":"hello","version":2}`. Requests and answers are in [`frame`].
+//! frame, such as `{"type":"hello","version":2}`. Requests and answers are in [`frame`],
+//! and [`headers`] says which of their headers travel.
 //! This crate holds no network code.
 
 pub mod frame;
+pub mod headers;
 
 use serde::{Deserialize, Serialize};
 

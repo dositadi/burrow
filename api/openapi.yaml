@@ -233,6 +233,11 @@ components:
       description: |
         Names and values, in order. A name may come twice. A value may hold bytes that
         aren't UTF-8, so each byte is written as the character with the same number.
+
+        Headers about one connection are left out, both ways: `Connection` and every header
+        it names, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`,
+        `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding` and `Upgrade`. A request
+        also loses `Host` and `Content-Length`, which the client sets again for the app.
       items:
         type: array
         prefixItems:

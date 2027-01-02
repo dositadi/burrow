@@ -1,7 +1,15 @@
 use std::time::Duration;
 
+use burrow_protocol::{
+    frame::Headers,
+    headers::{clean_request, clean_response},
+};
 use bytes::Bytes;
-use reqwest::{Client, StatusCode, redirect};
+use reqwest::{
+    Client, StatusCode,
+    header::{HeaderMap, HeaderName, HeaderValue},
+    redirect,
+};
 
 use crate::model::Path;
 
@@ -13,10 +21,20 @@ const LOCAL_HOST: &str = "127.0.0.1";
 /// How long to wait for the local app before giving up.
 const TIMEOUT: Duration = Duration::from_secs(30);
 
+/// What to ask the local app.
+#[derive(Debug, Clone)]
+pub struct ForwardRequest {
+    pub method: Method,
+    pub path: Path,
+    pub headers: Headers,
+    pub body: Option<Bytes>,
+}
+
 /// What the local app answered.
 #[derive(Debug, Clone)]
 pub struct ForwardResponse {
     pub status: StatusCode,
+    pub headers: Headers,
     /// The exact bytes the app sent; never parsed, so any content type works.
     pub body: Bytes,
 }
@@ -25,6 +43,8 @@ pub struct ForwardResponse {
 pub enum ForwardError {
     #[error("could not set up the HTTP client")]
     Client(#[source] reqwest::Error),
+    #[error("the header {name:?} is not valid")]
+    InvalidHeader { name: String },
     #[error("could not reach {address}")]
     Unreachable {
         address: String,
@@ -63,21 +83,18 @@ impl Forward {
         })
     }
 
-    /// Sends one request and returns the response as it came, whatever its status.
-    pub async fn forward(
-        &self,
-        method: Method,
-        path: &Path,
-        body: Option<Bytes>,
-    ) -> Result<ForwardResponse, ForwardError> {
-        let url = format!("http://{}{path}", self.address);
+    /// Sends one request and returns the response as it came, whatever its status. Only
+    /// the headers about the connection are left out, both ways.
+    pub async fn forward(&self, request: ForwardRequest) -> Result<ForwardResponse, ForwardError> {
+        let url = format!("http://{}{}", self.address, request.path);
+        let headers = to_header_map(clean_request(request.headers))?;
 
-        let mut request = self.client.request(method, url);
-        if let Some(body) = body {
-            request = request.body(body);
+        let mut builder = self.client.request(request.method, url).headers(headers);
+        if let Some(body) = request.body {
+            builder = builder.body(body);
         }
 
-        let response = request
+        let response = builder
             .send()
             .await
             .map_err(|source| ForwardError::Unreachable {
@@ -86,6 +103,7 @@ impl Forward {
             })?;
 
         let status = response.status();
+        let headers = clean_response(from_header_map(response.headers()));
         let body = response
             .bytes()
             .await
@@ -94,6 +112,43 @@ impl Forward {
                 source,
             })?;
 
-        Ok(ForwardResponse { status, body })
+        Ok(ForwardResponse {
+            status,
+            headers,
+            body,
+        })
     }
+}
+
+fn to_header_map(headers: Headers) -> Result<HeaderMap, ForwardError> {
+    let mut map = HeaderMap::with_capacity(headers.len());
+    for (name, value) in headers {
+        let Some((key, value)) = to_header(&name, &value) else {
+            return Err(ForwardError::InvalidHeader { name });
+        };
+        // Not `insert`, which would drop an earlier value of the same name.
+        map.append(key, value);
+    }
+    Ok(map)
+}
+
+fn to_header(name: &str, value: &str) -> Option<(HeaderName, HeaderValue)> {
+    // Each character stands for one byte; see `Headers`.
+    let value: Vec<u8> = value
+        .chars()
+        .map(u8::try_from)
+        .collect::<Result<_, _>>()
+        .ok()?;
+
+    Some((name.parse().ok()?, HeaderValue::from_bytes(&value).ok()?))
+}
+
+fn from_header_map(map: &HeaderMap) -> Headers {
+    map.iter()
+        .map(|(name, value)| {
+            let value = value.as_bytes().iter().copied().map(char::from).collect();
+            
+            (name.to_string(), value)
+        })
+        .collect()
 }

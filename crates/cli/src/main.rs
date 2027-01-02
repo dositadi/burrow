@@ -4,7 +4,7 @@ use anyhow::Result;
 use burrow_tunnel::{
     args::{Args, Command},
     connect::Tunnel,
-    forward::{Forward, Method},
+    forward::{Forward, ForwardRequest, Method},
     model::{Path, ServerUrl},
 };
 use clap::Parser;
@@ -12,15 +12,22 @@ use clap::Parser;
 #[tokio::main]
 async fn main() -> Result<()> {
     match Args::parse().command {
-        Command::Send { port, path } => send(port, &path).await,
+        Command::Send { port, path } => send(port, path).await,
         Command::Connect { port, server } => connect(port, &server).await,
     }
 }
 
 /// Sends one request to the local app and prints its response.
-async fn send(port: u16, path: &Path) -> Result<()> {
+async fn send(port: u16, path: Path) -> Result<()> {
     let forward = Forward::new(port)?;
-    let response = forward.forward(Method::GET, path, None).await?;
+    let response = forward
+        .forward(ForwardRequest {
+            method: Method::GET,
+            path,
+            headers: Vec::new(),
+            body: None,
+        })
+        .await?;
 
     // Write the body as raw bytes, so images and other binary data arrive unchanged.
     let mut stdout = io::stdout().lock();
