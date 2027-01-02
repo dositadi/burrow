@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+
+# The checks only read the code, so they get no right to change anything.
+permissions:
+  contents: read
+
+# A newer push makes the older run on the same branch pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # The same as `rust-version` in Cargo.toml.
+  RUSTUP_TOOLCHAIN: "1.100"
+
+jobs:
+  check:
+    name: Format, clippy, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Actions are pinned to a commit, because a tag can be moved to other code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+
+      # Keeps the compiled dependencies between runs.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Format
+        run: cargo fmt --check
+
+      # These two run even if an earlier check failed, so one push shows every problem.
+      # `--locked` fails if Cargo.lock doesn't match Cargo.toml.
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: cargo test --locked
